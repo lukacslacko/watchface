@@ -1,0 +1,20 @@
+# photo datasets (large)
+images/
+*.zip
+tuning/data/
+
+# build outputs / toolchains
+venv/
+__pycache__/
+*.pyc
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+porttest/.gradle/
+porttest/build/
+*.apk
+
+# editor / OS
+.idea/
+.DS_Store

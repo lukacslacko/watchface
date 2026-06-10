@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 15 enforces edge-to-edge for targetSdk 35; this app's plain
+         layouts expect classic system bar insets, so opt out. -->
+    <style name="Theme.WatchDrift" parent="Theme.Material3.DayNight">
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>

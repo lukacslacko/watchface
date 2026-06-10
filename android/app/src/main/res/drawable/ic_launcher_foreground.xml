@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- dial -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#222222"
+        android:strokeWidth="4"
+        android:pathData="M54,54m-30,0a30,30 0,1 1,60 0a30,30 0,1 1,-60 0" />
+    <!-- hands -->
+    <path android:strokeColor="#222222" android:strokeWidth="5"
+        android:pathData="M54,54L54,32" />
+    <path android:strokeColor="#222222" android:strokeWidth="4"
+        android:pathData="M54,54L68,62" />
+    <!-- second hand with lollipop -->
+    <path android:strokeColor="#EB0000" android:strokeWidth="2"
+        android:pathData="M54,54L42,70" />
+    <path
+        android:fillColor="#EB0000"
+        android:pathData="M40,72m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+</vector>

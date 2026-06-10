@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WatchDrift</string>
+    <string name="history_title">History</string>
+    <string name="capture">Capture</string>
+    <string name="camera_needed">Camera permission is required to photograph the watch.</string>
+    <string name="analyzing">Analyzing…</string>
+    <string name="no_dial">Could not find the watch dial. Hold the watch flat, fill the frame, avoid glare, and try again.</string>
+    <string name="no_measurements">No measurements yet. Photograph the watch face to start.</string>
+    <string name="last_offset">Last offset: %1$s</string>
+    <string name="status_drift">Last offset %1$s · drift %2$+.1f s/day over %3$.1f d (%4$d pts)</string>
+    <string name="result_title">Reading</string>
+    <string name="watch_label">Watch</string>
+    <string name="phone_label">Phone</string>
+    <string name="offset_label">Offset</string>
+    <string name="save">Save</string>
+    <string name="discard">Discard</string>
+    <string name="low_confidence">Low confidence — consider retaking (less glare, fill the frame).</string>
+    <string name="hands_overlap_hint">Hands may be overlapping; a shot a few minutes later reads better.</string>
+    <string name="drift_summary">Drift: %1$+.2f s/day over %2$.1f days (%3$d measurements)</string>
+    <string name="need_more_for_drift">Need at least two confident measurements on different days for a drift rate.</string>
+    <string name="export_share">Export / share</string>
+    <string name="delete_last">Delete last</string>
+    <string name="delete_last_confirm">Delete the most recent measurement?</string>
+    <string name="share_photo">Share last photo</string>
+    <string name="no_photo_yet">No photo captured yet.</string>
+    <string name="clear_captures">Delete captured photos</string>
+    <string name="clear_captures_confirm">Delete %1$d captured photos (%2$.0f MB)? Fetch them first with the tuning script if you want to annotate them.</string>
+    <string name="clear_all">Delete all measurements</string>
+    <string name="clear_all_confirm">Delete ALL measurements? This cannot be undone.</string>
+    <string name="candidate_main">%1$s</string>
+    <string name="candidate_alt">%1$s (if dial orientation was misread)</string>
+    <string name="scatter_empty">Chart appears after two measurements.</string>
+    <string name="scan_capturing">CAPTURING</string>
+    <string name="scan_locating">LOCATING DIAL</string>
+    <string name="scan_reading">READING HANDS</string>
+    <string name="discard_capture">✕ Discard</string>
+    <string name="capture_discarded">Capture discarded.</string>
+</resources>
