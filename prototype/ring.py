@@ -72,19 +72,17 @@ def canonical_dial(img, ell, debug=False):
     Returns (rect, ell, ncc, scale, phase_bins)."""
     for it in range(2):
         rect = rectify(img, ell)
-        # coarse-to-fine center search in canonical space
-        best = (-1, 0.0, 0.0, 1.0, 0)   # ncc, dx, dy, s, phase
-        for dx in range(-12, 13, 6):
-            for dy in range(-12, 13, 6):
-                ncc, s, ph = _eval(rect, dx, dy)
-                if ncc > best[0]:
-                    best = (ncc, dx, dy, s, ph)
-        _, bx, by, _, _ = best
-        for dx in range(bx - 4, bx + 5, 2):
-            for dy in range(by - 4, by + 5, 2):
-                ncc, s, ph = _eval(rect, dx, dy)
-                if ncc > best[0]:
-                    best = (ncc, dx, dy, s, ph)
+        # three-level coarse-to-fine center search (3x3 each: 27 evals)
+        best = (-1, 0, 0, 1.0, 0)   # ncc, dx, dy, s, phase
+        for step in (8, 3, 1):
+            bx, by = best[1], best[2]
+            for dx in (bx - step, bx, bx + step):
+                for dy in (by - step, by, by + step):
+                    if step != 8 and dx == bx and dy == by:
+                        continue
+                    ncc, s, ph = _eval(rect, dx, dy)
+                    if ncc > best[0]:
+                        best = (ncc, dx, dy, s, ph)
         ncc, dx, dy, s, ph = best
         if debug:
             print(f"  it{it}: ncc={ncc:.3f} d=({dx},{dy}) s={s:.3f}")

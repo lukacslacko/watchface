@@ -220,14 +220,27 @@ object WatchCore {
         return arr
     }
 
-    /** Per-radius median-normalized darkness map from a polar brightness map. */
+    /** Per-radius median-normalized darkness map from a polar brightness map.
+     *  Values originate from 8-bit pixels, so the median comes from a
+     *  256-bin histogram (much faster than sorting each ring). */
     private fun darknessFromPolar(polar: FloatArray): FloatArray {
         val d = FloatArray(NA * NR)
-        val col = FloatArray(NA)
+        val hist = IntArray(256)
         for (j in 0 until NR) {
-            for (a in 0 until NA) col[a] = polar[a * NR + j]
-            val sorted = col.clone(); sorted.sort()
-            val med = 0.5f * (sorted[NA / 2] + sorted[NA / 2 - 1])
+            java.util.Arrays.fill(hist, 0)
+            for (a in 0 until NA) {
+                var v = polar[a * NR + j].toInt()
+                if (v < 0) v = 0; if (v > 255) v = 255
+                hist[v]++
+            }
+            var cum = 0; var lo = -1; var hi = -1
+            for (v in 0..255) {
+                cum += hist[v]
+                if (lo < 0 && cum >= NA / 2) lo = v
+                if (cum >= NA / 2 + 1) { hi = v; break }
+            }
+            if (hi < 0) hi = 255
+            val med = 0.5f * (lo + hi)
             for (a in 0 until NA) {
                 val v = med - polar[a * NR + j]
                 d[a * NR + j] = if (v > 0) v else 0f
@@ -260,12 +273,16 @@ object WatchCore {
         (0 until NA).filter { abs(TPL[it]) > 0.01f }.toIntArray()
     }
 
-    /** Scan radial scale; return (ncc, scale, phaseBins). */
+    /** Scan radial scale; return (ncc, scale, phaseBins).
+     *  The comb template is exactly 60-bin periodic, so the correlation is
+     *  computed on the mod-60 folded profile: 60x60 ops instead of 720x150,
+     *  identical result (phase matters only mod 60 downstream). */
     private fun markerNcc(d: FloatArray, sLo: Double = 0.78, sHi: Double = 1.10,
                           sStep: Double = 0.01): Triple<Double, Double, Int> {
         var best = Triple(-1.0, 1.0, 0)
         var s = sLo
         val prof = FloatArray(NA)
+        val folded = FloatArray(60)
         while (s <= sHi + 1e-9) {
             val j0 = (0.74 * s / RMAX * NR).toInt()
             val j1 = (0.94 * s / RMAX * NR).toInt()
@@ -285,12 +302,14 @@ object WatchCore {
                 }
                 nrm = sqrt(nrm)
                 if (nrm > 1e-3) {
+                    java.util.Arrays.fill(folded, 0f)
+                    for (a in 0 until NA) folded[a % 60] += prof[a]
                     var bestCorr = -1e18; var bestK = 0
-                    for (k in 0 until NA) {
+                    for (k in 0 until 60) {
                         var corr = 0.0
-                        for (i in TPL_NZ) {
-                            var idx = i + k; if (idx >= NA) idx -= NA
-                            corr += prof[idx] * TPL[i]
+                        for (j in 0 until 60) {
+                            var idx = j + k; if (idx >= 60) idx -= 60
+                            corr += folded[idx] * TPL[j]
                         }
                         if (corr > bestCorr) { bestCorr = corr; bestK = k }
                     }
@@ -325,9 +344,15 @@ object WatchCore {
                 val (ncc, s, ph) = markerNcc(d)
                 if (ncc > best[0]) best = doubleArrayOf(ncc, dx.toDouble(), dy.toDouble(), s, ph.toDouble())
             }
-            for (dx in -12..12 step 6) for (dy in -12..12 step 6) eval(dx, dy)
-            val bx = best[1].toInt(); val by = best[2].toInt()
-            for (dx in bx - 4..bx + 4 step 2) for (dy in by - 4..by + 4 step 2) eval(dx, dy)
+            // three-level coarse-to-fine center search (3x3 each)
+            for (step in intArrayOf(8, 3, 1)) {
+                val bx = best[1].toInt(); val by = best[2].toInt()
+                for (dx in intArrayOf(bx - step, bx, bx + step))
+                    for (dy in intArrayOf(by - step, by, by + step)) {
+                        if (step != 8 && dx == bx && dy == by) continue
+                        eval(dx, dy)
+                    }
+            }
             gray.release(); rect.release()
             val dx = best[1]; val dy = best[2]; val s = best[3]
             // push correction back into the ellipse (invert linear part)
@@ -364,9 +389,16 @@ object WatchCore {
         Imgproc.threshold(gray, dark, 100.0, 255.0, Imgproc.THRESH_BINARY_INV)
 
         val cands = candidatesThreshold(gray) + candidatesHough(gray)
+        // mild centrality prior: the viewfinder shows a centering cross
+        val sw = gray.cols().toDouble(); val sh = gray.rows().toDouble()
+        fun centrality(e: Ellipse): Double {
+            val dd = hypot(e.cx - sw / 2, e.cy - sh / 2)
+            val x = 2.2 * dd / max(sw, sh)
+            return 1.0 / (1.0 + x * x)
+        }
         val scored = cands.mapNotNull { e ->
             val s = scoreCandidate(e, gray, red, dark)
-            if (s > 0) Pair(s, e) else null
+            if (s > 0) Pair(s * centrality(e), e) else null
         }.sortedByDescending { it.first }
         small.release(); gray.release(); red.release(); dark.release()
 
@@ -380,13 +412,29 @@ object WatchCore {
                 }) uniq.add(p)
         }
 
-        var best: DialLoc? = null
+        // cheap pre-screen: one marker correlation per candidate
+        val pre = ArrayList<Pair<Double, Ellipse>>()
         for ((_, e) in uniq.take(12)) {
             val full = Ellipse(e.cx / scale, e.cy / scale, e.ma / scale, e.mb / scale, e.ang)
+            try {
+                val rect0 = rectify(img, full)
+                val g0 = grayOf(rect0)
+                val d0 = darknessFromPolar(polarMap(g0, CANON / 2.0, CANON / 2.0))
+                g0.release(); rect0.release()
+                val (ncc0, _, _) = markerNcc(d0)
+                pre.add(Pair(ncc0, full))
+            } catch (ex: Exception) {
+                continue
+            }
+        }
+        pre.sortByDescending { it.first }
+
+        var best: DialLoc? = null
+        fun refine(full: Ellipse): Boolean {
             val (rect, ncc, phase) = try {
                 canonicalDial(img, full)
             } catch (ex: Exception) {
-                continue
+                return false
             }
             if (best == null || ncc > best!!.ncc) {
                 best?.rect?.release()
@@ -394,7 +442,17 @@ object WatchCore {
             } else {
                 rect.release()
             }
-            if (ncc > 0.65) break
+            return ncc > 0.65
+        }
+
+        val deferred = ArrayList<Ellipse>()
+        for ((ncc0, full) in pre) {
+            if (ncc0 < 0.22) { deferred.add(full); continue }
+            if (refine(full)) break
+        }
+        // rescue pass: nothing convincing -> try the best deferred candidates
+        if ((best == null || best!!.ncc < 0.50) && deferred.isNotEmpty()) {
+            for (full in deferred.take(3)) refine(full)
         }
         if (best != null && best!!.ncc < 0.35) {
             best!!.rect.release(); return null
